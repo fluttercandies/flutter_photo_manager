@@ -1157,12 +1157,15 @@ final AssetEntity updated =
 
 > 鸿蒙官方处于安全考虑已禁止相关资源能力。
 
-目前以支持除缓存相关的其他功能，且只支持图片和视频类型资源。
+仅支持图片和视频类型资源。文件请求会将媒体复制到应用缓存，可通过
+`PhotoManager.clearFileCache()` 清理。
+如需原始文件中的位置元数据，宿主应用还需具有
+`ohos.permission.MEDIA_LOCATION` 权限。
 
 | Feature                     | OpenHarmony |
 |:----------------------------|:-----------:|
 | releaseCache                |      ❌      |
-| clearFileCache              |      ❌      |
+| clearFileCache              |      ✅      |
 | requestCacheAssetsThumbnail |      ❌      |
 | getSubPathEntities          |      ❌      |
 

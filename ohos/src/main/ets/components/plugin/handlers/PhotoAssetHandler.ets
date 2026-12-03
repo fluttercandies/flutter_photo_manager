@@ -8,10 +8,39 @@ import { RequestType } from '../types/RequestType';
 import { AlbumHandler } from './AlbumHandler';
 import { image } from '@kit.ImageKit';
 import fs from '@ohos.file.fs';
+import util from '@ohos.util';
 import { FilterOption } from '../filter/FilterOption';
 import { PermissionHandler } from './PermissionHandler';
 
 export class PhotoAssetHandler extends HandlerBase implements MethodCallHandlerBase {
+  private static readonly fileCacheDir = 'photo_manager_file_cache';
+  private static readonly activeFiles: Set<string> = new Set<string>();
+
+  static async clearFileCache(): Promise<void> {
+    const context = PhotoManagerPlugin.context ?? PhotoManagerPlugin.uiContext;
+    if (context == null) {
+      throw new Error('context is null');
+    }
+    const cacheDir = `${context.cacheDir}/${PhotoAssetHandler.fileCacheDir}`;
+    if (!(await fs.access(cacheDir))) {
+      return;
+    }
+    const files = await fs.listFile(cacheDir);
+    for (const file of files) {
+      const path = `${cacheDir}/${file}`;
+      if (PhotoAssetHandler.activeFiles.has(path)) {
+        continue;
+      }
+      try {
+        await fs.unlink(path);
+      } catch (error) {
+        if (await fs.access(path)) {
+          throw error as Error;
+        }
+      }
+    }
+  }
+
   async onMethodCall(call: MethodCall, result: MethodResult): Promise<boolean> {
     if (this.uiContext == null) {
       result.error('100', 'uiContext is null', 'it should not be null');
@@ -48,7 +77,44 @@ export class PhotoAssetHandler extends HandlerBase implements MethodCallHandlerB
         let photoAsset: photoAccessHelper.PhotoAsset | null = await PhotoAssetHandler.getPhotoAsset(id);
         // this.photoAssets.get(id);
         if (photoAsset != null) {
-          result.success(photoAsset.uri);
+          const context = PhotoManagerPlugin.context ?? this.uiContext;
+          const cacheDir = `${context.cacheDir}/${PhotoAssetHandler.fileCacheDir}`;
+          if (!(await fs.access(cacheDir))) {
+            try {
+              await fs.mkdir(cacheDir);
+            } catch (error) {
+              if (!(await fs.access(cacheDir))) {
+                throw error as Error;
+              }
+            }
+          }
+          const dotIndex = photoAsset.displayName.lastIndexOf('.');
+          let extension = dotIndex >= 0 ? photoAsset.displayName.substring(dotIndex) : '';
+          if (!/^\.[a-zA-Z0-9]{1,16}$/.test(extension)) {
+            extension = '';
+          }
+          const path = `${cacheDir}/${util.generateRandomUUID()}${extension}`;
+          PhotoAssetHandler.activeFiles.add(path);
+          try {
+            const source = await fs.open(photoAsset.uri, fs.OpenMode.READ_ONLY);
+            try {
+              await fs.copyFile(source.fd, path);
+            } finally {
+              await fs.close(source.fd);
+            }
+          } catch (error) {
+            try {
+              if (await fs.access(path)) {
+                await fs.unlink(path);
+              }
+            } catch (cleanupError) {
+              console.error(`Failed to remove incomplete cached file: ${cleanupError}`);
+            }
+            throw error as Error;
+          } finally {
+            PhotoAssetHandler.activeFiles.delete(path);
+          }
+          result.success(path);
         }
         else {
           result.error(`${call.method} failed`, `not find asset by ${id}`, null);
