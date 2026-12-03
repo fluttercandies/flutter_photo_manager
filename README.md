@@ -1236,13 +1236,15 @@ final AssetEntity updated =
 
 > The photo library feature is disabled in OpenHarmony officially because of the security concern.
 
-Most functions are supported except caching,
-and only images/videos are supported.
+Only images and videos are supported. File requests copy media to the app's
+cache, which can be cleared using `PhotoManager.clearFileCache()`.
+Location metadata in an original file also requires the host app to have
+`ohos.permission.MEDIA_LOCATION`.
 
 | Feature                     | OpenHarmony |
 |:----------------------------|:-----------:|
 | releaseCache                |      ❌      |
-| clearFileCache              |      ❌      |
+| clearFileCache              |      ✅      |
 | requestCacheAssetsThumbnail |      ❌      |
 | getSubPathEntities          |      ❌      |
 

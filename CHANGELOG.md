@@ -15,6 +15,7 @@ To know more about breaking changes, see the [Migration Guide][].
 
 **Fixes**
 
+- Return sandbox file paths for OpenHarmony assets instead of media library URIs.
 - Fix Darwin current-resource lookup returning the asset's first unfiltered resource instead of the single matching one when only one resource passes the type filter.
 - Fix failed cache writes leaving incomplete files that were later treated as valid cache entries (#1432).
 - Fix `deleteWithIds` failing for the whole batch on Android 10+ when any of the IDs does not exist, and returning IDs that were not deleted on Android 11+ (#1454).
