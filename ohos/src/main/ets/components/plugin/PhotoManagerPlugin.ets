@@ -91,6 +91,13 @@ export default class PhotoManagerPlugin extends HandlerBase implements FlutterPl
       case 'cancelCacheRequests':
         result.success(null);
         break;
+      case 'clearFileCache':
+        await this.tryAgain(call, result, async () => {
+          await PhotoAssetHandler.clearFileCache();
+          result.success(null);
+          return true;
+        });
+        break;
       default:
         let handled = await this.tryAgain(call, result, async () => {
           return await this.permissionHandler.onMethodCall(call, result)
