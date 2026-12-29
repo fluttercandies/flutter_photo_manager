@@ -53,6 +53,7 @@ see the [migration guide](MIGRATION_GUIDE.md) for detailed info.
         * [Android 10 (Q, 29)](#android-10-q-29)
         * [Glide](#glide)
       * [iOS config preparation](#ios-config-preparation)
+        * [Privacy manifest](#privacy-manifest)
   * [Usage](#usage)
     * [Request for permission](#request-for-permission)
       * [Limited entities access](#limited-entities-access)
@@ -230,6 +231,21 @@ key-value in the `ios/Runner/Info.plist`.
 It's pretty much the same as the `NSPhotoLibraryUsageDescription`.
 
 ![permissions in Xcode](https://raw.githubusercontent.com/CaiJingLong/some_asset/master/flutter_photo2.png)
+
+##### Privacy manifest
+
+`photo_manager` bundles a Darwin `PrivacyInfo.xcprivacy` manifest that declares:
+
+- `NSPrivacyAccessedAPICategoryFileTimestamp` (reason `C617.1`) for accessing
+  timestamps of files and temporary cache entries inside the app's container.
+- An empty `NSPrivacyCollectedDataTypes` array and `NSPrivacyTracking` set to
+  `false`.
+
+The plugin accesses the device's PhotoKit library locally and does not collect or
+transmit photos, videos, asset identifiers, or metadata to any plugin-owned or
+third-party server. If your host app uploads or transmits media off-device,
+declare the appropriate `NSPrivacyCollectedDataTypes` in the host app's own
+`PrivacyInfo.xcprivacy` and App Store Connect App Privacy disclosures.
 
 ## Usage
 
