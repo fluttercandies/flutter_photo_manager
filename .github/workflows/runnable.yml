@@ -196,7 +196,8 @@ jobs:
           cache: true
       - run: flutter doctor -v
       - run: flutter pub get
-      - run: cd example; flutter build apk --debug -Pkotlin.incremental=false
+      - run: cd example && flutter build apk --debug -Pkotlin.incremental=false
+        shell: bash
 
   test_android_on_macos:
     needs: analyze
