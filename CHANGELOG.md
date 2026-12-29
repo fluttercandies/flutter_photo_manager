@@ -8,6 +8,10 @@ To know more about breaking changes, see the [Migration Guide][].
 
 ## Unreleased
 
+*None.*
+
+## 3.13.0
+
 **Features**
 
 - Add `AndroidEditor.renameAsset` to rename an asset by updating its MediaStore `DISPLAY_NAME` on Android (#1314).
@@ -15,18 +19,19 @@ To know more about breaking changes, see the [Migration Guide][].
 
 **Fixes**
 
-- Remove the over-broad `NSPrivacyCollectedDataTypePhotosorVideos` declaration from the Darwin `PrivacyInfo.xcprivacy` manifest so host apps that only access the local photo library are not attributed off-device photo collection (#1456).
-- Fix Darwin current-resource lookup returning the asset's first unfiltered resource instead of the single matching one when only one resource passes the type filter.
 - Fix failed cache writes leaving incomplete files that were later treated as valid cache entries (#1432).
-- Fix `deleteWithIds` failing for the whole batch on Android 10+ when any of the IDs does not exist, and returning IDs that were not deleted on Android 11+ (#1454).
 - Fix Android save/copy operations leaving visible incomplete MediaStore items when the write fails (#1434).
 - Fix Android thumbnail requests not deterministically releasing Glide resources (#1436).
 - Fix Android path-based saves leaking file descriptors by not closing inspection streams (#1438).
 - Fix Android change notifications reporting inserts of not-yet-published rows (e.g. files pushed via `adb push` or desktop drag-and-drop) as deletions (#1443).
-- Fix Darwin file requests failing with `NSFileWriteInvalidFileNameError` for assets whose title is long, such as videos imported from social apps, by bounding and sanitising the title used in the export cache filename (#1445).
-- Fix a Darwin crash (`EXC_BAD_ACCESS`) when thumbnails are requested concurrently, caused by reading the asset entity cache without a lock (#1461).
-- Fix Swift Package Manager iOS builds failing platform-graph validation on Flutter SDKs whose generated `FlutterFramework` package declares a minimum iOS of 13.0 (#1449).
+- Fix `deleteWithIds` failing for the whole batch on Android 10+ when any of the IDs does not exist, and returning IDs that were not deleted on Android 11+ (#1454).
 - Fix Flutter falsely warning that `photo_manager` applies the Kotlin Gradle Plugin (KGP) when the app enables built-in Kotlin (#1450).
+- Fix Darwin file requests failing with `NSFileWriteInvalidFileNameError` for assets whose title is long, such as videos imported from social apps, by bounding and sanitising the title used in the export cache filename (#1445).
+- Fix Swift Package Manager iOS builds failing platform-graph validation on Flutter SDKs whose generated `FlutterFramework` package declares a minimum iOS of 13.0 (#1449).
+- Fix Darwin current-resource lookup returning the asset's first unfiltered resource instead of the single matching one when only one resource passes the type filter (#1453).
+- Fix a Darwin crash (`EXC_BAD_ACCESS`) when thumbnails are requested concurrently, caused by reading the asset entity cache without a lock (#1461).
+- Remove the over-broad `NSPrivacyCollectedDataTypePhotosorVideos` declaration from the Darwin `PrivacyInfo.xcprivacy` manifest so host apps that only access the local photo library are not attributed off-device photo collection (#1456).
+- Replace the deprecated `package:flutter/material.dart` import in `PMProgressHandler` with `package:flutter/foundation.dart` for Flutter 3.50 compatibility (#1465).
 
 ## 3.12.0
 
