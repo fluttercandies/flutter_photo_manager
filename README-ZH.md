@@ -52,6 +52,7 @@ that can be found in the LICENSE file. -->
         * [Android 10 (Q, 29)](#android-10-q-29)
         * [Glide](#glide)
       * [iOS 配置准备](#ios-配置准备)
+        * [隐私清单](#隐私清单)
   * [使用方法](#使用方法)
     * [请求权限](#请求权限)
       * [受限的资源权限](#受限的资源权限)
@@ -219,6 +220,15 @@ Android 10 引入了 **Scoped Storage**，导致原始资源文件不能通过�
 仅需要添加 `NSPhotoLibraryAddUsageDescription` 到你的项目的 `ios/Runner/Info.plist`。
 
 ![permissions in Xcode](https://raw.githubusercontent.com/CaiJingLong/some_asset/master/flutter_photo2.png)
+
+##### 隐私清单
+
+`photo_manager` 内置的 Darwin `PrivacyInfo.xcprivacy` 清单声明如下：
+
+- `NSPrivacyAccessedAPICategoryFileTimestamp`（原因为 `C617.1`），用于访问应用容器内文件及临时缓存的时间戳信息。
+- `NSPrivacyCollectedDataTypes` 为空数组，且 `NSPrivacyTracking` 为 `false`。
+
+插件仅在设备本地调用 PhotoKit 访问图库资源，不会将照片、视频、资源标识符或元数据收集并发送至任何插件自有或第三方服务器。如果宿主应用自身会将媒体上传或传输至设备之外，仍需由宿主应用在自身的 `PrivacyInfo.xcprivacy` 与 App Store Connect 隐私信息中按实际用途进行声明。
 
 ## 使用方法
 
