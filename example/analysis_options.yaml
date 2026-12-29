@@ -1,6 +1,12 @@
 include: ../analysis_options.yaml
 
 analyzer:
+  errors:
+    # Flutter 3.50 deprecated `package:flutter/material.dart` and
+    # `package:flutter/cupertino.dart` in favor of `material_ui`/`cupertino_ui`
+    # (which require Flutter >=3.47.0 / Dart ^3.13.0), while the example app
+    # preserves compatibility with older Flutter SDKs and unmigrated deps.
+    deprecated_member_use: ignore
   exclude:
     - build/**
     - android/**
