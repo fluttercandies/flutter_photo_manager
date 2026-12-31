@@ -1,0 +1,39 @@
+name: Android image bounds compatibility probe
+on:
+  push:
+    branches:
+      - test/android-exif-dimension-probe
+    paths:
+      - '.github/workflows/android-exif-dimension-probe.yml'
+      - '.github/experiments/android-exif-dimension-probe/**'
+permissions:
+  contents: read
+concurrency:
+  group: android-exif-dimension-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 29, 36]
+    steps:
+      - uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: zulu
+          java-version: '17'
+      - name: Run bounded native decoder comparison
+        run: bash .github/experiments/android-exif-dimension-probe/run-probe.sh '${{ matrix.api }}'
+      - name: Preserve exact probe results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          path: ${{ runner.temp }}/bounds-probe/results/
+          name: bounds-probe-api-${{ matrix.api }}
+          if-no-files-found: warn
+          retention-days: 7
