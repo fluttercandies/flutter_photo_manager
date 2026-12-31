@@ -57,6 +57,34 @@ assert dataoff+len(extra)==strip
 pixels=P('H'*(W*H),*[((i*17)%4096) for i in range(W*H)])
 (out / 'crop-preview.dng').write_bytes(P('2sHI',b'II',42,preoff)+b+a+extra+pixels+bytes([12,100,200])*(16*12))
 
+# Additional tiny metadata-only fixtures for the bounded TIFF parser, never fed to AndroidX/native decoders.
+def entry(tag, typ, count, value, endian='<'):
+    return struct.pack(endian+'HHI',tag,typ,count)+value
+
+def scalar_entry(tag, value, endian='<'):
+    return entry(tag,4,1,struct.pack(endian+'I',value),endian)
+
+def classic(entries, payload=b'', endian='<', first=8):
+    return struct.pack(endian+'2sHI',b'II' if endian=='<' else b'MM',42,first)+struct.pack(endian+'H',len(entries))+b''.join(entries)+struct.pack(endian+'I',0)+payload
+# Valid ordinary TIFF dimensions with 8192-byte unrelated description. It must be skipped, not allocated.
+entries=[scalar_entry(256,2),scalar_entry(257,2),entry(270,2,8192,struct.pack('<I',8+2+3*12+4))]
+(out/'bounded-valid-metadata.tif').write_bytes(classic(entries,b'A'*8191+b'\0'))
+(out/'bounded-valid-big-endian.tif').write_bytes(classic([scalar_entry(256,2,'>'),scalar_entry(257,2,'>')],endian='>'))
+# A first IFD outside a very small file, and an impossibly large declared component count.
+(out/'bounded-invalid-offset.tif').write_bytes(struct.pack('<2sHI',b'II',42,0xfffffff0)+b'\0'*16)
+(out/'bounded-invalid-count.tif').write_bytes(classic([entry(256,4,0x7fffffff,struct.pack('<I',38)),scalar_entry(257,2)]))
+# Width is not a scalar: a valid in-file long array whose allocation must be skipped.
+(out/'bounded-oversized-dimension.tif').write_bytes(classic([entry(256,4,17,struct.pack('<I',38)),scalar_entry(257,2)],struct.pack('<17I',*([2]*17))))
+# A self-referencing IFD; the released reader's visited-offset guard must prevent a loop.
+(out/'bounded-cycle.tif').write_bytes(classic([scalar_entry(256,2),scalar_entry(257,2),scalar_entry(330,8)]))
+# 17 child IFDs fit in a few hundred bytes; independent IFD-attempt cap must reject traversal.
+child=struct.pack('<H',2)+scalar_entry(256,2)+scalar_entry(257,2)+struct.pack('<I',0)
+root_end=8+2+3*12+4
+child_start=root_end+17*4
+pointers=struct.pack('<17I',*[child_start+i*len(child) for i in range(17)])
+(out/'bounded-many-ifds.tif').write_bytes(classic([scalar_entry(256,2),scalar_entry(257,2),entry(330,4,17,struct.pack('<I',root_end))],pointers+17*child))
+# Small directory with many tiny unknown fields; read-call budget must reject before unbounded work.
+(out/'bounded-read-budget.tif').write_bytes(classic([entry(65000,3,1,struct.pack('<H',1)+b'\0\0')]*1025))
 for path in sorted(out.iterdir()):
     assert path.stat().st_size <= 4*1024*1024
     print(path.name, path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest())

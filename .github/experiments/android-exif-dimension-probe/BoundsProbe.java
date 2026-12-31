@@ -18,6 +18,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.Map;
 
 public final class BoundsProbe extends Instrumentation {
     private static final int MAX_BYTES = 4 * 1024 * 1024;
@@ -45,6 +46,18 @@ public final class BoundsProbe extends Instrumentation {
             }
         }
         return f;
+    }
+    private static JSONObject boundedTiff(File f) throws Exception {
+        ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+        long length = descriptor.getStatSize();
+        if (length != f.length() || length < 0) { descriptor.close(); throw new AssertionError("not a regular descriptor"); }
+        // AutoCloseInputStream owns and closes the descriptor. FileChannel uses absolute offsets.
+        try (ParcelFileDescriptor.AutoCloseInputStream stream = new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
+            JSONObject row = new JSONObject(BoundedTiffProbe.probe(stream.getChannel(), length));
+            check(row.getInt("bytesRequested") <= 65536 && row.getInt("readCalls") <= 8192 &&
+                    row.getInt("maxSingleRead") <= 16 && row.getInt("ifdAttempts") <= 17, "parser exceeded budget " + row);
+            return row;
+        }
     }
     private static JSONObject probe(File f) throws Exception {
         JSONObject result = new JSONObject();
@@ -87,6 +100,13 @@ public final class BoundsProbe extends Instrumentation {
             if (name.equals("rotated.jpg")) check(rotation == 90, "rotation metadata control " + result);
         }
         if (name.endsWith(".tiff")) check(exifW == 2 && exifH == 2, "original TIFF control " + result);
+        if (name.endsWith(".tiff") || name.endsWith(".dng")) {
+            JSONObject bounded = boundedTiff(f);
+            result.put("boundedTiff", bounded);
+            check(bounded.getString("status").equals("supported_subset"), "known TIFF/DNG subset unsupported " + bounded);
+            check(exifW == bounded.getInt("selectedWidth") && exifH == bounded.getInt("selectedHeight"), "old dimension compatibility " + result);
+            if (name.endsWith(".tiff")) check(bounded.getInt("bytesRequested") < 1024, "far-offset TIFF must not read the prefix " + bounded);
+        }
         if (name.endsWith(".dng")) {
             result.put("declaredSensor", "64x48"); result.put("declaredCrop", "56x40"); result.put("declaredPreview", "16x12");
         }
@@ -99,16 +119,31 @@ public final class BoundsProbe extends Instrumentation {
             ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
             try { check(pipe[0].getStatSize() < 0, "pipe must be rejected before native descriptor decode"); }
             finally { pipe[0].close(); pipe[1].close(); }
-            String[] files = context.getAssets().list(""); Arrays.sort(files); int count = 0;
+            String[] files = context.getAssets().list(""); Arrays.sort(files); int count = 0; int boundedChecks = 0;
             for (String name : files) {
+                if (name.startsWith("bounded-") && name.endsWith(".tif")) {
+                    File f = fixture(context, name);
+                    try {
+                        JSONObject row = boundedTiff(f); row.put("name", name); row.put("bytes", f.length()); row.put("api", Build.VERSION.SDK_INT);
+                        boolean expected = name.startsWith("bounded-valid-");
+                        check(expected == row.getString("status").equals("supported_subset"), "bounded test unexpected " + row);
+                        if (expected) check(row.getInt("selectedWidth") == 2 && row.getInt("selectedHeight") == 2 && row.getInt("bytesRequested") < 1024, "bounded valid TIFF " + row);
+                        if (name.equals("bounded-valid-metadata.tif")) check(row.getInt("skippedTags") > 0, "unrelated metadata was not skipped " + row);
+                        if (name.equals("bounded-many-ifds.tif")) check(row.getString("reason").contains("IFD budget"), "IFD budget not tested " + row);
+                        if (name.equals("bounded-read-budget.tif")) check(row.getString("reason").contains("read budget") && row.getInt("readCalls") == 8192, "read-call budget not tested " + row);
+                        report.append(row).append('\n'); Log.i("BoundsProbe", row.toString()); boundedChecks++;
+                    } finally { if (!f.delete()) Log.w("BoundsProbe", "temporary fixture removal failed"); }
+                    continue;
+                }
+
                 if (!(name.startsWith("control.") || name.equals("rotated.jpg") || name.endsWith(".tiff") || name.endsWith(".dng"))) continue;
                 File f = fixture(context, name);
                 try {
                     String row = probe(f).toString(); report.append(row).append('\n'); Log.i("BoundsProbe", row); count++;
                 } finally { if (!f.delete()) Log.w("BoundsProbe", "temporary fixture removal failed"); }
             }
-            check(count == 9, "missing synthetic fixture");
-            report.append("PROBE_COMPLETE count=").append(count).append('\n');
+            check(count == 9 && boundedChecks == 8, "missing synthetic fixture");
+            report.append("PROBE_COMPLETE count=").append(count + boundedChecks).append(" bounded=11").append('\n');
             bundle.putString("stream", "\n" + report); finish(Activity.RESULT_OK, bundle);
         } catch (Throwable t) {
             // Instrumentation failure reporting only; no retry after errors. No production exception handling here.

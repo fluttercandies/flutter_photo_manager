@@ -49,10 +49,12 @@ fetch_sha256 https://dl.google.com/dl/android/maven2/androidx/exifinterface/exif
 unzip -p "$work/deps/exif.aar" classes.jar > "$work/deps/exif.jar"
 fetch_sha256 https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.8.1/annotation-jvm-1.8.1.jar "$work/deps/annotation.jar" 9aab326d9492800991854360ac248f493ce7f7c3183519309b78ace9e240f6f6
 fetch_sha256 https://repo.maven.apache.org/maven2/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar "$work/deps/jspecify.jar" 1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab
+fetch_sha256 https://repo.maven.apache.org/maven2/com/drewnoakes/metadata-extractor/2.22.0/metadata-extractor-2.22.0.jar "$work/deps/metadata-extractor.jar" af451be6b366b581d8deacccd1866a5264e6c7781fd2f46941811a1a2f7777f9
+fetch_sha256 https://repo.maven.apache.org/maven2/com/adobe/xmp/xmpcore/6.1.11/xmpcore-6.1.11.jar "$work/deps/xmpcore.jar" 8f7033c579b99fa0d9d6ddcb9448875b5e4b577c350002278ce46997d678b737
 python3 "$src/generate_fixtures.py" "$work/fixtures" | tee "$results/fixtures.txt"
-javac -source 8 -target 8 -cp "$platform:$work/deps/exif.jar:$work/deps/annotation.jar:$work/deps/jspecify.jar" -d "$work/classes" "$src/BoundsProbe.java"
+javac -source 8 -target 8 -cp "$platform:$work/deps/exif.jar:$work/deps/annotation.jar:$work/deps/jspecify.jar:$work/deps/metadata-extractor.jar:$work/deps/xmpcore.jar" -d "$work/classes" "$src/BoundsProbe.java" "$src/BoundedTiffProbe.java"
 jar cf "$work/probe.jar" -C "$work/classes" .
-"$bt/d8" --min-api 28 --lib "$platform" --output "$work/dex" "$work/probe.jar" "$work/deps/exif.jar" "$work/deps/annotation.jar" "$work/deps/jspecify.jar"
+"$bt/d8" --min-api 28 --lib "$platform" --output "$work/dex" "$work/probe.jar" "$work/deps/exif.jar" "$work/deps/annotation.jar" "$work/deps/jspecify.jar" "$work/deps/metadata-extractor.jar" "$work/deps/xmpcore.jar"
 "$bt/aapt2" link -I "$platform" --manifest "$src/AndroidManifest.xml" -A "$work/fixtures" -o "$work/unsigned.apk"
 zip -q -j "$work/unsigned.apk" "$work/dex/classes.dex"
 "$bt/zipalign" -f -p 4 "$work/unsigned.apk" "$work/aligned.apk"
@@ -103,5 +105,5 @@ actual=$("$adb" shell getprop ro.build.version.sdk | tr -d '\r'); [[ "$actual" =
 "$adb" install "$work/probe.apk"
 timeout 120 "$adb" shell am instrument -w -r com.fluttercandies.photo_manager.boundsprobe/.BoundsProbe | tee "$results/result.txt"
 ! grep -q 'PROBE_FAILED' "$results/result.txt"
-grep -q 'PROBE_COMPLETE count=9' "$results/result.txt"
+grep -q 'PROBE_COMPLETE count=17 bounded=11' "$results/result.txt"
 grep -q 'INSTRUMENTATION_CODE: -1' "$results/result.txt"
