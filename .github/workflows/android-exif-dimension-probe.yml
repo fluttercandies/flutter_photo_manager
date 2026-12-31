@@ -27,6 +27,10 @@ jobs:
         with:
           distribution: zulu
           java-version: '17'
+      - name: Install emulator runtime dependency
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
       - name: Run bounded native decoder comparison
         run: bash .github/experiments/android-exif-dimension-probe/run-probe.sh '${{ matrix.api }}'
       - name: Preserve exact probe results
