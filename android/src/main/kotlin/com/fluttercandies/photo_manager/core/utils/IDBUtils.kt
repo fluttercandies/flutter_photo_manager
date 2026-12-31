@@ -347,9 +347,8 @@ interface IDBUtils {
 
         val info = VideoUtils.getPropertiesUseMediaPlayer(filePath)
 
-        val (rotationDegrees, latLong) = FileInputStream(file).use { stream ->
-            rotationAndLatLong(orientation, latitude, longitude, ExifInterface(stream))
-        }
+        val (rotationDegrees, latLong) =
+            videoSaveMetadata(orientation, latitude, longitude, isAboveAndroidQ)
         val shouldKeepPath = if (!isAboveAndroidQ) {
             val dir = Environment.getExternalStorageDirectory()
             file.absolutePath.startsWith(dir.path)

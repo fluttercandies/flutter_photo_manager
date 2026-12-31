@@ -8,7 +8,9 @@ To know more about breaking changes, see the [Migration Guide][].
 
 ## Unreleased
 
-*None.*
+**Fixes**
+
+- Avoid reading video files as EXIF images when saving videos on Android (related to #1468).
 
 ## 3.13.0
 
