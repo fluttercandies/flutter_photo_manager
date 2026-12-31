@@ -61,6 +61,7 @@ fun Cursor.toAssetEntity(
     checkIfExists: Boolean = true,
     throwIfNotExists: Boolean = true,
     givenId: Long? = null,
+    probeMissingDimensions: Boolean = true,
 ): AssetEntity? {
     val id = givenId ?: getLong(_ID)
     val path = getString(DATA)
@@ -94,8 +95,11 @@ fun Cursor.toAssetEntity(
     } else null
     // The exists check above is skipped when checkIfExists is false, so verify
     // the file here before opening it to avoid crashing on dangling rows (#728).
-    if ((width == 0 || height == 0) &&
-        (checkIfExists || (path.isNotBlank() && File(path).exists()))
+    probeMissingDimensionsIfNeeded(
+        width = width,
+        height = height,
+        enabled = probeMissingDimensions,
+        canOpen = { checkIfExists || (path.isNotBlank() && File(path).exists()) },
     ) {
         try {
             if (type == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE && !mimeType.contains("svg")) {

@@ -237,7 +237,8 @@ object AndroidQDBUtils : IDBUtils {
     override fun getAssetEntity(
         context: Context,
         id: String,
-        checkIfExists: Boolean
+        checkIfExists: Boolean,
+        probeMissingDimensions: Boolean,
     ): AssetEntity? {
         val selection = "$_ID = ?"
         val args = arrayOf(id)
@@ -250,8 +251,13 @@ object AndroidQDBUtils : IDBUtils {
             includeTrashed = true
         )
         cursor.use {
-            return if (it.moveToNext()) it.toAssetEntity(context, checkIfExists)
-            else null
+            return if (it.moveToNext()) {
+                it.toAssetEntity(
+                    context,
+                    checkIfExists = checkIfExists,
+                    probeMissingDimensions = probeMissingDimensions,
+                )
+            } else null
         }
     }
 
@@ -308,7 +314,8 @@ object AndroidQDBUtils : IDBUtils {
     }
 
     override fun getFilePath(context: Context, id: String, origin: Boolean): String {
-        val assetEntity = getAssetEntity(context, id) ?: throwIdNotFound(id)
+        val assetEntity = getAssetEntity(context, id, probeMissingDimensions = false)
+            ?: throwIdNotFound(id)
         val filePath = if (shouldUseScopedCache) {
             val file = scopedCache.getCacheFileFromEntity(context, assetEntity, origin)
             file.absolutePath

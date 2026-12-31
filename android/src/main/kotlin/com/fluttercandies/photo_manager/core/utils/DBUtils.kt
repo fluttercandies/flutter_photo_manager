@@ -234,7 +234,8 @@ object DBUtils : IDBUtils {
     override fun getAssetEntity(
         context: Context,
         id: String,
-        checkIfExists: Boolean
+        checkIfExists: Boolean,
+        probeMissingDimensions: Boolean,
     ): AssetEntity? {
         val keys =
             (IDBUtils.storeImageKeys + IDBUtils.storeVideoKeys + locationKeys + IDBUtils.typeKeys).distinct()
@@ -250,8 +251,13 @@ object DBUtils : IDBUtils {
             null
         )
         cursor.use {
-            return if (it.moveToNext()) it.toAssetEntity(context, checkIfExists)
-            else null
+            return if (it.moveToNext()) {
+                it.toAssetEntity(
+                    context,
+                    checkIfExists = checkIfExists,
+                    probeMissingDimensions = probeMissingDimensions,
+                )
+            } else null
         }
     }
 
@@ -270,7 +276,8 @@ object DBUtils : IDBUtils {
     }
 
     override fun getFilePath(context: Context, id: String, origin: Boolean): String {
-        val assetEntity = getAssetEntity(context, id) ?: throwIdNotFound(id)
+        val assetEntity = getAssetEntity(context, id, probeMissingDimensions = false)
+            ?: throwIdNotFound(id)
         return assetEntity.path
     }
 
