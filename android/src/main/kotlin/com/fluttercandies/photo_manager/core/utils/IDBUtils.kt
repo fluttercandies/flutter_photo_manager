@@ -149,7 +149,12 @@ interface IDBUtils {
         option: FilterOption?
     ): List<AssetEntity>
 
-    fun getAssetEntity(context: Context, id: String, checkIfExists: Boolean = true): AssetEntity?
+    fun getAssetEntity(
+        context: Context,
+        id: String,
+        checkIfExists: Boolean = true,
+        probeMissingDimensions: Boolean = true,
+    ): AssetEntity?
 
     fun getFileSize(context: Context, id: String): Long {
         context.contentResolver.logQuery(

@@ -8,7 +8,9 @@ To know more about breaking changes, see the [Migration Guide][].
 
 ## Unreleased
 
-*None.*
+**Fixes**
+
+- Avoid unnecessary image/video metadata probing when retrieving original files, bytes, thumbnails, or URIs on Android (related to #1467).
 
 ## 3.13.0
 

@@ -91,7 +91,7 @@ class PhotoManager(private val context: Context) {
         val format = option.format
         val frame = option.frame
         try {
-            val asset = dbUtils.getAssetEntity(context, id)
+            val asset = dbUtils.getAssetEntity(context, id, probeMissingDimensions = false)
             if (asset == null) {
                 resultHandler.replyError("201", "Failed to find the asset $id")
                 return
@@ -114,7 +114,7 @@ class PhotoManager(private val context: Context) {
     }
 
     fun getOriginBytes(id: String, resultHandler: ResultHandler, needLocationPermission: Boolean) {
-        val asset = dbUtils.getAssetEntity(context, id)
+        val asset = dbUtils.getAssetEntity(context, id, probeMissingDimensions = false)
         if (asset == null) {
             resultHandler.replyError("202", "Failed to find the asset $id")
             return
@@ -311,14 +311,16 @@ class PhotoManager(private val context: Context) {
     }
 
     fun getUri(id: String): Uri {
-        val asset = dbUtils.getAssetEntity(context, id)
+        val asset = dbUtils.getAssetEntity(context, id, probeMissingDimensions = false)
             ?: throw RuntimeException("Failed to find asset $id")
         return asset.getUri()
     }
 
     /** Resolves from the MediaStore row alone, so a row whose file is gone can still be deleted. */
     fun getUriOrNull(id: String): Uri? =
-        dbUtils.getAssetEntity(context, id, checkIfExists = false)?.getUri()
+        dbUtils.getAssetEntity(
+            context, id, checkIfExists = false, probeMissingDimensions = false,
+        )?.getUri()
 
     private val cacheFutures: MutableSet<FutureTarget<Bitmap>> = ConcurrentHashMap.newKeySet()
 
