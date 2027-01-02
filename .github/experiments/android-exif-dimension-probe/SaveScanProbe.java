@@ -165,7 +165,7 @@ public final class SaveScanProbe extends Instrumentation {
         Bundle result = new Bundle(); StringBuilder report = new StringBuilder();
         try {
             Context context = getTargetContext(); check(Build.VERSION.SDK_INT >= 29, "Q+ probe only");
-            int total = 0, jpegOK = 0, zeroChecks = 0;
+            int total = 0, jpegOK = 0, zeroChecks = 0, cleanupRemaining = 0;
             for (boolean path : new boolean[]{false, true}) for (boolean baseline : new boolean[]{true, false}) {
                 for (int i = 0; i < 4; i++) {
                     String name = i < 2 ? "rotated.jpg" : i == 2 ? "control.png" : "near-ifd.tiff";
@@ -173,11 +173,15 @@ public final class SaveScanProbe extends Instrumentation {
                     String line = row.toString(); report.append(line).append('\n'); Log.i("SaveScanProbe", line); total++;
                     if (row.optBoolean("ok") && name.equals("rotated.jpg")) jpegOK++;
                     if (row.has("zeroRowExistingFallback")) zeroChecks++;
-                    check(!row.has("cleanupError") && (!row.has("cleanupRows") || row.optBoolean("cleanupVerifiedAbsent")), "synthetic row cleanup failed");
+                    // Android 10 can return zero from both deletes while the verified owned row remains.
+                    // Keep cleanup failure distinct from the save observation. This APK is run only
+                    // on a fresh disposable emulator; at most 16 uniquely named synthetic rows remain.
+                    check(!row.has("cleanupError"), "synthetic row identity or cleanup query failed");
+                    if (row.has("cleanupRows") && !row.optBoolean("cleanupVerifiedAbsent")) cleanupRemaining++;
                 }
             }
             check(total == 16 && jpegOK == 8 && zeroChecks == 1, "missing normal JPEG/provider or negative-control result: " + jpegOK + "/8, zero=" + zeroChecks);
-            report.append("SAVE_SCAN_PROBE_COMPLETE count=16 jpeg=8 zero=1\n"); result.putString("stream", "\n" + report); finish(Activity.RESULT_OK, result);
+            report.append("SAVE_SCAN_PROBE_COMPLETE count=16 jpeg=8 zero=1 cleanupRemaining=").append(cleanupRemaining).append('\n'); result.putString("stream", "\n" + report); finish(Activity.RESULT_OK, result);
         } catch (Throwable t) { result.putString("stream", "\n" + report + "SAVE_SCAN_PROBE_FAILED " + Log.getStackTraceString(t)); finish(Activity.RESULT_CANCELED, result); }
     }
 }
