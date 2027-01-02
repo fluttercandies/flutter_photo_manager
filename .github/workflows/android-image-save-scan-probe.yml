@@ -1,0 +1,44 @@
+name: Android image save publication scan probe
+on:
+  push:
+    branches: [test/android-image-save-scan-probe]
+    paths:
+      - '.github/workflows/android-image-save-scan-probe.yml'
+      - '.github/experiments/android-exif-dimension-probe/SaveScanProbe.java'
+      - '.github/experiments/android-exif-dimension-probe/SaveProbeManifest.xml'
+      - '.github/experiments/android-exif-dimension-probe/run-save-probe.sh'
+permissions:
+  contents: read
+concurrency:
+  group: android-image-save-scan-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 36]
+    steps:
+      - uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: zulu
+          java-version: '17'
+      - name: Install emulator runtime dependency
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
+      - name: Compare synthetic save publication and modeled app metadata reads
+        run: bash .github/experiments/android-exif-dimension-probe/run-save-probe.sh '${{ matrix.api }}'
+      - name: Preserve exact provider observations
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          path: ${{ runner.temp }}/save-scan-probe/results/
+          name: save-scan-probe-api-${{ matrix.api }}
+          if-no-files-found: warn
+          retention-days: 7
