@@ -62,6 +62,14 @@ public final class SaveScanProbe extends Instrumentation {
     private static JSONObject fileRow(ContentResolver cr, long id) throws Exception {
         return query(cr, MediaStore.Files.getContentUri("external"), "_id = ?", new String[]{Long.toString(id)}, true);
     }
+    private static boolean syntheticRowExists(ContentResolver cr, long id, String expectedName) throws Exception {
+        try (Cursor c = cr.query(MediaStore.Files.getContentUri("external"), new String[]{"_id", "_display_name"}, "_id = ?", new String[]{Long.toString(id)}, null)) {
+            if (c == null) throw new IllegalStateException("cleanup query returned null");
+            if (!c.moveToFirst()) return false;
+            check(c.getLong(0) == id && expectedName.equals(c.getString(1)) && !c.moveToNext(), "cleanup row identity mismatch");
+            return true;
+        }
+    }
     private static JSONObject hydrate(ContentResolver cr, Uri imageUri, JSONObject row, boolean probeDimensions) throws Exception {
         JSONObject out = new JSONObject(row.toString());
         int w = row.optInt("width", 0), h = row.optInt("height", 0), opens = 0;
@@ -88,6 +96,7 @@ public final class SaveScanProbe extends Instrumentation {
         byte[] bytes = fixture(context, name); out.put("bytes", bytes.length);
         File f = File.createTempFile("save-probe-", ".fixture", context.getCacheDir());
         Uri uri = null; ContentResolver cr = context.getContentResolver();
+        String title = "pm-scan-" + UUID.randomUUID() + "-" + name;
         try {
             try (FileOutputStream os = new FileOutputStream(f)) { os.write(bytes); }
             int width = 0, height = 0, rotation = 0, preOpens = 0;
@@ -104,7 +113,6 @@ public final class SaveScanProbe extends Instrumentation {
             out.put("preparseOpens", preOpens); out.put("insertedWidth", width); out.put("insertedHeight", height); out.put("insertedOrientation", rotation);
             ContentValues v = new ContentValues();
             v.put("media_type", 1); v.put("description", "Synthetic image save probe");
-            String title = "pm-scan-" + UUID.randomUUID() + "-" + name;
             v.put("_display_name", title); v.put("title", title);
             v.put("mime_type", name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".png") ? "image/png" : "image/tiff");
             long timestamp = System.currentTimeMillis()/1000;
@@ -136,7 +144,19 @@ public final class SaveScanProbe extends Instrumentation {
             out.put("ok", true);
         } catch (Exception e) { out.put("ok", false); out.put("error", e.getClass().getSimpleName() + ": " + e.getMessage()); }
         finally {
-            if (uri != null) { try { out.put("cleanupRows", cr.delete(uri, null, null)); } catch (Exception e) { out.put("cleanupError", e.getClass().getSimpleName()); } }
+            if (uri != null) {
+                try {
+                    long id = ContentUris.parseId(uri);
+                    out.put("cleanupRows", cr.delete(uri, null, null));
+                    // Older providers can return zero even when the row is already absent.
+                    // Verify the exact owned synthetic row and retry only its primary-volume URI if necessary.
+                    if (syntheticRowExists(cr, id, title)) {
+                        Uri primary = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), id);
+                        out.put("cleanupPrimaryRows", cr.delete(primary, null, null));
+                    }
+                    out.put("cleanupVerifiedAbsent", !syntheticRowExists(cr, id, title));
+                } catch (Exception e) { out.put("cleanupError", e.getClass().getSimpleName()); }
+            }
             if (!f.delete()) Log.w("SaveScanProbe", "cache fixture deletion failed");
         }
         return out;
@@ -153,7 +173,7 @@ public final class SaveScanProbe extends Instrumentation {
                     String line = row.toString(); report.append(line).append('\n'); Log.i("SaveScanProbe", line); total++;
                     if (row.optBoolean("ok") && name.equals("rotated.jpg")) jpegOK++;
                     if (row.has("zeroRowExistingFallback")) zeroChecks++;
-                    check(!row.has("cleanupError") && (!row.has("cleanupRows") || row.getInt("cleanupRows") == 1), "synthetic row cleanup failed");
+                    check(!row.has("cleanupError") && (!row.has("cleanupRows") || row.optBoolean("cleanupVerifiedAbsent")), "synthetic row cleanup failed");
                 }
             }
             check(total == 16 && jpegOK == 8 && zeroChecks == 1, "missing normal JPEG/provider or negative-control result: " + jpegOK + "/8, zero=" + zeroChecks);
